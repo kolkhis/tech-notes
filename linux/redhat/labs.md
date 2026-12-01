@@ -1068,4 +1068,48 @@ Configure the server to meet these requirements:
 11. Ensure missed timer runs execute when the server starts again.
 12. Verify the schedules and examine their logs.
 
+??? warning "Solution"
+    
+    1. Install the software needed for `at` and `cron`.
+       ```bash
+       dnf install -y at cronie
+       ```
+        - `at` provides the one-time scheduling tool.  
+        - `cronie` provides the `crond` daemon.  
+        - These tools are installed by default on RHEL 10, and likely other
+          version.  
+    2. Ensure the `atd` and `crond` services start automatically.
+       ```bash
+       sudo systemctl enable --now atd crond
+       ```
+    3. Create an executable script named `/usr/local/sbin/rhcsa-health-report`:
+       ```bash
+       /usr/local/sbin/rhcsa-health-report
+       ```
+    4. Each execution must create a timestamped report under:
+       ```bash
+       /var/log/rhcsa-health
+       ```
+    5. Each report must contain:
+       - Current date and time
+       - Hostname
+       - Uptime and load average
+       - Memory usage
+       - Root-filesystem usage
+    6. Schedule a one-time at job that writes the current date to:
+       ```bash
+       /var/tmp/rhcsa-at-proof.txt
+       ```
+    7. Create a cron job that records the current date every five minutes in:
+       ```bash
+       /var/tmp/rhcsa-cron-proof.log
+       ```
+    8. Create a systemd service and timer that run the health-report script.
+    9. Initially configure the timer to run every minute for testing.
+    10. After verifying it, change the timer to run every day at `02:15`.
+    11. Ensure missed timer runs execute when the server starts again.
+    12. Verify the schedules and examine their logs.
+
+    
+
 
