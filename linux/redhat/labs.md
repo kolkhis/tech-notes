@@ -1114,3 +1114,259 @@ Configure the server to meet these requirements:
     
 
 
+
+## Repository Rescue and Package Audit
+
+This lab targets several objectives not covered much:
+
+- Configuring RPM repositories
+- Installing and removing RPM packages
+- Installing an RPM from a local file
+- Querying the RPM database
+- Creating tar archives with bzip2 compression
+- Using grep and regular expressions
+- Creating hard and symbolic links
+- Finding and using system documentation
+- Writing a Bash script using arguments, loops, conditions, and command substitution
+
+These are all part of the current RHEL 10 RHCSA objectives (EX200).  
+
+Requirement: Attach the full RHEL 10 installation DVD ISO to each VM.
+
+
+### Scenario
+
+A server has been placed on an isolated network and cannot reach Red Hat's 
+online repositories.
+
+You must configure the attached RHEL 10 DVD as a persistent local software 
+source, install and inspect packages, back up the repository configuration, and 
+create a package-auditing script.
+
+Do not use a GUI.
+
+
+### Tasks
+
+#### Task 1: Inspect the system
+
+1. Whether the RHEL installation DVD is visible.
+2. The device name of the DVD.
+3. Its filesystem type and UUID.
+4. Which DNF repositories are currently enabled.
+
+
+#### Task 2: Mount the installation DVD
+
+Create the mount point:
+```bash
+/repo
+```
+
+Mount the RHEL installation DVD there.
+
+Verify that the directories exist:
+```bash
+/repo/BaseOS
+/repo/AppStream
+```
+
+Each should contain a `repodata` directory.
+
+Make the mount persistent across reboot using `/etc/fstab`.
+
+Test your `/etc/fstab` entry without rebooting.
+
+<!-- UUID=2026-11-04-16-45-01-00               /repo                   iso9660 defaults        0 0 -->
+
+#### Task 3: Configure local DNF repos
+
+Create a repo file:
+```bash
+/etc/yum.repos.d/rhel-local.repo
+```
+Define two repos:
+1. local-baseos (`file:///repo/BaseOS`)
+1. local-appstream (`file:///repo/AppStream`)
+
+Requirements:
+- Both repositories must be enabled.
+- Disable GPG checking for this practice repository.
+- Do not delete existing repository files.
+- Clean the DNF cache afterward.
+- Verify that both repositories appear in the enabled repository list.
+
+#### Task 4: Prove the local repos work
+
+Using only the two local repositories:
+
+1. Display information about the `tree` package.
+2. Install tree.
+3. Determine which RPM package owns `/usr/bin/tree`.
+<!-- rpm -ql tree -->
+
+4. Display all files installed by that package.
+<!-- rpm -ql tree -->
+
+5. Display the package’s:
+   - Name
+   - Version
+   - Release
+   - Architecture
+
+6. Remove tree.
+7. Verify that it is no longer installed.
+
+Your commands must not accidentally use an online repository.
+
+
+
+#### Task 5: Install from a local RPM file
+
+Locate the tree RPM somewhere underneath `/repo`.
+
+Install it by giving DNF the path to the RPM file rather than its package name.
+
+Verify that tree works:
+```bash
+tree --version
+```
+
+<!-- ls -alh /repo/BaseOS/Packages/tree-2.1.0-8.el10.x86_64.rpm -->
+<!-- sudo rpm -i /repo/BaseOS/Packages/tree-2.1.0-8.el10.x86_64.rpm -->
+
+
+#### Task 6: Search repository configuration
+Use `grep` with an extended regular expression to search every .repo file for 
+active lines defining any of the following:
+
+- baseurl
+- enabled
+- gpgcheck
+
+Requirements:
+
+- Include filenames in the output.
+- Do not match commented lines.
+- Redirect the results into:
+  ```bash
+  /root/repository-settings.txt
+  ```
+- Redirect error messages into:
+  ```bash
+  /root/repository-errors.txt
+  ```
+
+<!-- grep -in -E '(baseurl|enabled|gpgcheck)' /etc/**/*.repo > -->
+<!-- grep -in -E '^([^#]).*(baseurl|enabled|gpgcheck)' /etc/**/*.repo -->
+
+
+#### Task 7: Work with links
+
+Using `/root/repository-settings.txt` as the original file:
+
+1. Create a hard link named:
+   ```bash
+   /root/repository-settings.hard
+   ```
+
+2. Create a symbolic link named:
+   ```bash
+   /root/repository-settings.current
+   ```
+
+3. Demonstrate that the original and hard link share an inode.
+
+4. Demonstrate where the symbolic link points.
+
+5. Append a line through the hard link and confirm that it appears in the original file.
+
+
+
+#### Task 8: Back up the repository configuration
+Create a bzip2-compressed archive named:
+```bash
+/root/dnf-config-backup.tar.bz2
+```
+
+It must contain:
+```bash
+/etc/yum.repos.d
+/etc/dnf
+```
+
+Then:
+
+1. List the archive contents without extracting it.
+<!-- tar -tjf ./dnf-config-backup.tar.bz2 -->
+
+2. Extract it underneath:
+   ```bash
+   /var/tmp/dnf-restore
+   ```
+3. Confirm that the restored local repository file exists.
+
+#### Task 9: Create a package-audit script
+
+Create:
+```bash
+/usr/local/sbin/package-audit
+```
+
+The script must:
+- Use Bash.
+- Accept one or more package names as command-line arguments.
+- Print a usage message if no arguments are supplied.
+- Exit with status 2 if no arguments are supplied.
+- Use a loop to process every argument.
+- Determine whether each package is installed.
+- Print the installed package's full version when present.
+- Print NOT INSTALLED when absent.
+- Use command substitution to capture RPM output.
+
+Example:
+```bash
+# package-audit bash tree httpd imaginary-package
+bash-5.x.x-x.el10.x86_64
+tree-2.x.x-x.el10.x86_64
+httpd: NOT INSTALLED
+imaginary-package: NOT INSTALLED
+```
+
+Make the script executable.
+
+<!-- #!/bin/bash -->
+<!-- declare -a pkgs -->
+<!-- if [[ -z $1 ]]; then -->
+<!--         printf "Usage: Supply one or more package names\n" -->
+<!--         exit 2 -->
+<!-- fi -->
+<!-- while [[ -n $1 ]]; do -->
+<!--         pkgs=("${pkgs[@]}" $1) -->
+<!--         shift -->
+<!-- done -->
+<!-- for pkg in "${pkgs[@]}"; do -->
+<!--         installed="$(rpm -q "$pkg")" -->
+<!--         if [[ $installed =~ .*not[[:space:]]installed.* ]]; then -->
+<!--                 printf "%s: NOT INSTALLED\n" "$pkg" -->
+<!--         else -->
+<!--                 printf "%s\n" "$installed" -->
+<!--         fi -->
+<!-- done -->
+
+
+#### Final verification
+Reboot the VM.
+
+After reboot, confirm:
+```bash
+findmnt /repo
+dnf repolist
+dnf --disablerepo='*' \
+    --enablerepo='local-baseos,local-appstream' \
+    info tree
+
+/usr/local/sbin/package-audit bash tree imaginary-package
+tar -tjf /root/dnf-config-backup.tar.bz2
+```
+
